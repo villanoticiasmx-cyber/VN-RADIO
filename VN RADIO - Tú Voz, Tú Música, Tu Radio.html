@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VN RADIO — Tú Voz, Tú Música, Tu Radio.</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tone.js para simulación opcional de audio/ambiente suave sin URLs externas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            950: '#07090e',
+                            900: '#0f131c',
+                            800: '#171d2b',
+                            700: '#232c42',
+                        },
+                        neon: {
+                            orange: '#ff5500',
+                            pink: '#ff007f',
+                            cyan: '#00e5ff',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow': 'glow 2.5s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        glow: {
+                            '0%': { boxShadow: '0 0 15px rgba(255, 85, 0, 0.25)' },
+                            '100%': { boxShadow: '0 0 30px rgba(255, 0, 127, 0.45)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para barras del ecualizador y scrollbars */
+        body {
+            background-color: #07090e;
+            color: #f3f4f6;
+            overflow-x: hidden;
+        }
+
+        .eq-bar {
+            width: 6px;
+            border-radius: 9999px;
+            background: linear-gradient(to top, #ff5500, #ff007f, #00e5ff);
+            transition: height 0.15s ease;
+        }
+
+        .eq-playing .eq-bar {
+            animation: equalize 0.9s infinite ease-in-out alternate;
+        }
+
+        .eq-paused .eq-bar {
+            height: 8px !important;
+            opacity: 0.4;
+        }
+
+        @keyframes equalize {
+            0% { height: 12%; }
+            50% { height: 85%; }
+            100% { height: 30%; }
+        }
+
+        .eq-bar:nth-child(1) { animation-delay: 0.05s; animation-duration: 0.7s; }
+        .eq-bar:nth-child(2) { animation-delay: 0.2s; animation-duration: 0.9s; }
+        .eq-bar:nth-child(3) { animation-delay: 0.1s; animation-duration: 0.65s; }
+        .eq-bar:nth-child(4) { animation-delay: 0.35s; animation-duration: 0.85s; }
+        .eq-bar:nth-child(5) { animation-delay: 0.15s; animation-duration: 0.75s; }
+        .eq-bar:nth-child(6) { animation-delay: 0.4s; animation-duration: 0.95s; }
+        .eq-bar:nth-child(7) { animation-delay: 0.25s; animation-duration: 0.6s; }
+        .eq-bar:nth-child(8) { animation-delay: 0.05s; animation-duration: 0.8s; }
+        .eq-bar:nth-child(9) { animation-delay: 0.3s; animation-duration: 0.7s; }
+        .eq-bar:nth-child(10) { animation-delay: 0.18s; animation-duration: 0.88s; }
+
+        /* Slider de volumen personalizado */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #232c42;
+            border-radius: 999px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #ff5500;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -5px;
+            box-shadow: 0 0 10px rgba(255, 85, 0, 0.8);
+        }
+
+        .glass-card {
+            background: rgba(15, 19, 28, 0.78);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-neon-orange selection:text-white">
+
+    <!-- Fondo decorativo estilo estudio de radio con resplandores neón -->
+    <div class="fixed inset-0 -z-10 pointer-events-none overflow-hidden">
+        <div class="absolute -top-40 -left-40 w-96 h-96 bg-neon-orange/15 rounded-full blur-[120px]"></div>
+        <div class="absolute top-1/3 -right-40 w-[30rem] h-[30rem] bg-neon-pink/15 rounded-full blur-[140px]"></div>
+        <div class="absolute -bottom-40 left-1/3 w-96 h-96 bg-neon-cyan/10 rounded-full blur-[120px]"></div>
+    </div>
+
+    <!-- 1. ENCABEZADO / NAVBAR -->
+    <header class="sticky top-0 z-40 glass-card border-b border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+            <!-- Logo de la Radio -->
+            <a href="#" class="flex items-center gap-3 group">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-neon-orange to-neon-pink flex items-center justify-center shadow-lg shadow-neon-orange/30 group-hover:scale-105 transition-transform">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+                    </svg>
+                </div>
+                <div>
+                    <span class="text-xl sm:text-2xl font-black tracking-tight text-white">VN <span class="text-transparent bg-clip-text bg-gradient-to-r from-neon-orange to-neon-pink">RADIO</span></span>
+                    <span class="block text-[10px] font-bold uppercase tracking-[0.22em] text-neon-cyan -mt-1">VILLA DEL CARBÓN • 24/7</span>
+                </div>
+            </a>
+
+            <!-- Navegación limpia (Desktop) -->
+            <nav class="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-300">
+                <a href="#reproductor" class="hover:text-white transition-colors">En Vivo</a>
+                <a href="#apps" class="hover:text-white transition-colors">Nuestras Apps</a>
+                <a href="#patrocinadores" class="hover:text-white transition-colors">Publicidad</a>
+                <button onclick="openAdModal()" class="hover:text-neon-orange transition-colors">Anúnciate</button>
+            </nav>
+
+            <!-- Botón EN VIVO -->
+            <button onclick="togglePlayFromHeader()" class="flex items-center gap-2.5 bg-gradient-to-r from-neon-orange to-neon-pink hover:from-orange-500 hover:to-pink-500 text-white font-bold text-sm px-5 py-2.5 rounded-full shadow-lg shadow-neon-orange/25 transition-all active:scale-95">
+                <span class="relative flex h-2.5 w-2.5">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+                </span>
+                <span>EN VIVO 24/7</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+        <!-- 4A. ESPACIO PUBLICITARIO SUPERIOR (Banner horizontal 728x90 responsive) -->
+        <section aria-label="Publicidad superior" class="w-full">
+            <div class="max-w-4xl mx-auto rounded-2xl border border-dashed border-neon-cyan/40 bg-studio-900/80 p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-4 relative overflow-hidden group">
+                <span class="absolute top-1.5 right-2.5 text-[10px] font-bold uppercase tracking-widest text-gray-500">Publicidad</span>
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-neon-cyan/15 text-neon-cyan flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+                        </svg>
+                    </div>
+                    <div class="text-center sm:text-left">
+                        <p class="text-sm sm:text-base font-bold text-white">Banner Superior 728x90 — Espacio Publicitario Disponible</p>
+                        <p class="text-xs text-gray-400">Llega a miles de oyentes diarios en nuestra señal web y móvil.</p>
+                    </div>
+                </div>
+                <button onclick="openAdModal('Banner Superior 728x90')" class="shrink-0 px-4 py-2 rounded-xl bg-white/10 hover:bg-neon-cyan hover:text-studio-950 text-white text-xs font-bold transition-all">
+                    Anúnciate Aquí
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. REPRODUCTOR DE RADIO EN VIVO + ANUNCIO LATERAL -->
+        <section id="reproductor" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <!-- Tarjeta principal del reproductor -->
+            <div class="lg:col-span-8 glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden animate-glow">
+                <!-- Decoración superior -->
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                    <div class="flex items-center gap-2.5 bg-red-500/15 border border-red-500/30 px-3.5 py-1.5 rounded-full">
+                        <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                        <span class="text-xs font-extrabold tracking-widest text-red-400 uppercase">EN VIVO 24/7 • VN RADIO</span>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs font-medium text-gray-400 bg-studio-800/80 px-3 py-1.5 rounded-full">
+                        <svg class="w-4 h-4 text-neon-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+                        </svg>
+                        <span id="listener-count">2,418</span> oyentes ahora
+                    </div>
+                </div>
+
+                <!-- Contenido central del reproductor -->
+                <div class="flex flex-col sm:flex-row items-center gap-6 my-2">
+                    <!-- Carátula / Disco giratorio -->
+                    <div class="relative w-36 h-36 sm:w-44 sm:h-44 shrink-0 rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-studio-800">
+                        <img id="cover-art" src="https://placehold.co/320x320/171d2b/ff5500?text=VN+RADIO" alt="Logo VN RADIO" onerror="this.src='https://placehold.co/320x320/171d2b/ff5500?text=VN+RADIO'" class="w-full h-full object-cover">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+                        <div class="absolute bottom-2 left-2 right-2 flex items-center justify-center">
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-white/90 bg-black/50 backdrop-blur px-2.5 py-0.5 rounded-full">HD Stereo 24/7</span>
+                        </div>
+                    </div>
+
+                    <!-- Info de canción y locutor + Ecualizador -->
+                    <div class="flex-1 text-center sm:text-left space-y-2 w-full">
+                        <p class="text-xs font-bold uppercase tracking-widest text-neon-orange">VN RADIO — Señal Oficial</p>
+                        <h1 id="song-title" class="text-2xl sm:text-3xl font-extrabold text-white leading-tight">Tú Voz, Tú Música, Tu Radio.</h1>
+                        <p id="song-artist" class="text-sm sm:text-base text-gray-300 font-medium">Las 24 horas, de Vílla del Carbón, Estado de México, para el mundo!</p>
+
+                        <!-- Ecualizador animado -->
+                        <div id="equalizer" class="eq-paused flex items-end justify-center sm:justify-start gap-1.5 h-12 pt-3">
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                            <div class="eq-bar"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controles del Reproductor -->
+                <div class="mt-8 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-5">
+                    <!-- Play / Pause + Estado -->
+                    <div class="flex items-center gap-4">
+                        <button id="play-btn" onclick="togglePlay()" class="w-16 h-16 rounded-full bg-gradient-to-br from-neon-orange to-neon-pink hover:scale-105 active:scale-95 transition-all flex items-center justify-center shadow-xl shadow-neon-orange/35 text-white" aria-label="Reproducir o pausar radio">
+                            <!-- Icono Play -->
+                            <svg id="icon-play" class="w-8 h-8 ml-1" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z" />
+                            </svg>
+                            <!-- Icono Pause -->
+                            <svg id="icon-pause" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                            </svg>
+                        </button>
+                        <div>
+                            <p id="player-status" class="text-sm font-bold text-white">Listo para reproducir</p>
+                            <p class="text-xs text-gray-400">Transmisión en vivo 24/7</p>
+                        </div>
+                    </div>
+
+                    <!-- Control de Volumen -->
+                    <div class="flex items-center gap-3 w-full sm:w-52 bg-studio-800/80 px-4 py-2.5 rounded-2xl border border-white/5">
+                        <button onclick="toggleMute()" class="text-gray-300 hover:text-neon-orange transition-colors" aria-label="Silenciar">
+                            <svg id="icon-vol" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+                            </svg>
+                        </button>
+                        <input id="volume-slider" type="range" min="0" max="100" value="75" oninput="changeVolume(this.value)" class="w-full" aria-label="Volumen">
+                        <span id="volume-text" class="text-xs font-bold text-gray-300 w-8 text-right">75%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4B. ESPACIO PUBLICITARIO LATERAL (Patrocinador) -->
+            <aside class="lg:col-span-4 glass-card rounded-3xl p-6 flex flex-col justify-between border border-dashed border-neon-pink/40 relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-neon-pink bg-neon-pink/15 px-3 py-1 rounded-full">Patrocinador Destacado</span>
+                    <span class="text-[10px] text-gray-500 font-semibold">300x250</span>
+                </div>
+
+                <div class="my-6 text-center space-y-3">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-neon-pink/20 to-neon-orange/20 border border-neon-pink/30 flex items-center justify-center text-neon-pink">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5m.75-9l3-3 2.148 2.148A12.061 12.061 0 0116.5 7.605" />
+                        </svg>
+                    </div>
+                    <h2 class="text-xl font-extrabold text-white">Impulsa tu marca en VN RADIO</h2>
+                    <p class="text-sm text-gray-400">Coloca tu banner lateral, menciones en vivo o spots de audio para toda nuestra audiencia en Vílla del Carbón y el mundo.</p>
+                </div>
+
+                <button onclick="openAdModal('Bloque Lateral Patrocinador')" class="w-full py-3 rounded-2xl bg-gradient-to-r from-neon-pink to-neon-orange text-white font-bold text-sm hover:opacity-95 transition-opacity shadow-lg shadow-neon-pink/20">
+                    Reservar este Espacio
+                </button>
+            </aside>
+        </section>
+
+        <!-- 3. SECCIÓN: DESCARGA NUESTRAS APPS / PLATAFORMAS -->
+        <section id="apps" class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-[0.2em] text-neon-cyan">Escúchanos donde estés</span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">Descarga Nuestras Apps y Síguenos</h2>
+                </div>
+                <p class="text-sm text-gray-400 max-w-md">Haz clic en cualquiera de nuestras plataformas oficiales para llevar la señal de VN RADIO en tu móvil, tablet o PC.</p>
+            </div>
+
+            <!-- Grid de Tarjetas de Apps con Logos SVG -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Google Play Store -->
+                <a href="#" onclick="handleAppClick(event, 'Google Play Store')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-neon-orange/50 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-studio-800 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none">
+                            <path d="M3.609 1.814L13.792 12 3.61 22.186a1.99 1.99 0 01-.61-1.436V3.25c0-.544.219-1.064.609-1.436z" fill="#00E5FF"/>
+                            <path d="M17.206 8.586L13.792 12l3.414 3.414 3.854-2.186a1.4 1.4 0 000-2.456l-3.854-2.186z" fill="#FFD500"/>
+                            <path d="M3.609 1.814L13.792 12l3.414-3.414L5.59 1.99a1.99 1.99 0 00-1.981-.176z" fill="#00E676"/>
+                            <path d="M13.792 12L3.609 22.186a1.99 1.99 0 001.981-.176l11.616-6.596L13.792 12z" fill="#FF3D00"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Disponible en</p>
+                        <h3 class="text-lg font-bold text-white truncate">Google Play Store</h3>
+                        <p class="text-xs text-neon-cyan mt-0.5 font-medium">App Oficial Android →</p>
+                    </div>
+                </a>
+
+                <!-- Apple App Store -->
+                <a href="#" onclick="handleAppClick(event, 'Apple App Store')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-neon-orange/50 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-studio-800 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.09-.52 2.72-1.3z"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Consíguelo en el</p>
+                        <h3 class="text-lg font-bold text-white truncate">Apple App Store</h3>
+                        <p class="text-xs text-neon-cyan mt-0.5 font-medium">App Oficial iOS →</p>
+                    </div>
+                </a>
+
+                <!-- TuneIn -->
+                <a href="#" onclick="handleAppClick(event, 'TuneIn Radio')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-neon-cyan/60 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-neon-cyan/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8 text-neon-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Radio Global</p>
+                        <h3 class="text-lg font-bold text-white truncate">TuneIn</h3>
+                        <p class="text-xs text-neon-cyan mt-0.5 font-medium">Sintonizar Ahora →</p>
+                    </div>
+                </a>
+
+                <!-- Radio Garden -->
+                <a href="#" onclick="handleAppClick(event, 'Radio Garden')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-emerald-400/60 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 010 18M12 3a13 13 0 000 18"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Mapa Mundial</p>
+                        <h3 class="text-lg font-bold text-white truncate">Radio Garden</h3>
+                        <p class="text-xs text-emerald-400 mt-0.5 font-medium">Escuchar en el Mundo →</p>
+                    </div>
+                </a>
+
+                <!-- Spotify -->
+                <a href="#" onclick="handleAppClick(event, 'Spotify')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-[#1DB954]/60 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-[#1DB954]/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8 text-[#1DB954]" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424c-.18.295-.563.387-.857.207-2.35-1.434-5.305-1.76-8.786-.963-.335.077-.67-.133-.746-.469-.077-.336.132-.67.469-.746 3.809-.87 7.076-.496 9.713 1.115.293.18.386.563.207.856zm1.223-2.723c-.226.367-.706.482-1.072.257-2.687-1.652-6.785-2.131-9.965-1.166-.413.125-.849-.106-.973-.517-.125-.413.108-.849.52-.973 3.632-1.102 8.147-.568 11.234 1.328.366.226.48.707.256 1.071zm.105-2.835C14.692 8.95 9.375 8.775 6.297 9.71c-.493.15-1.016-.128-1.166-.62-.149-.493.129-1.016.621-1.166 3.532-1.073 9.404-.865 13.115 1.338.445.264.59.838.327 1.282-.264.443-.839.59-1.28.322z"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Podcasts & Playlists</p>
+                        <h3 class="text-lg font-bold text-white truncate">Spotify</h3>
+                        <p class="text-xs text-[#1DB954] mt-0.5 font-medium">Escuchar Shows →</p>
+                    </div>
+                </a>
+
+                <!-- YouTube -->
+                <a href="#" onclick="handleAppClick(event, 'YouTube')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-red-500/60 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-red-500/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8 text-red-500" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Video & Cabina</p>
+                        <h3 class="text-lg font-bold text-white truncate">YouTube</h3>
+                        <p class="text-xs text-red-400 mt-0.5 font-medium">Ver Transmisiones →</p>
+                    </div>
+                </a>
+
+                <!-- Facebook -->
+                <a href="#" onclick="handleAppClick(event, 'Facebook')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-blue-500/60 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-blue-500/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8 text-blue-500" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Comunidad Oficial</p>
+                        <h3 class="text-lg font-bold text-white truncate">Facebook</h3>
+                        <p class="text-xs text-blue-400 mt-0.5 font-medium">Seguir Página →</p>
+                    </div>
+                </a>
+
+                <!-- Instagram -->
+                <a href="#" onclick="handleAppClick(event, 'Instagram')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-neon-pink/60 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-neon-pink/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8 text-neon-pink" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect width="20" height="20" x="2" y="2" rx="5" ry="5"/>
+                            <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/>
+                            <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Fotos & Reels</p>
+                        <h3 class="text-lg font-bold text-white truncate">Instagram</h3>
+                        <p class="text-xs text-neon-pink mt-0.5 font-medium">Ver Perfil →</p>
+                    </div>
+                </a>
+
+                <!-- WhatsApp -->
+                <a href="#" onclick="handleAppClick(event, 'WhatsApp')" class="glass-card rounded-2xl p-5 flex items-center gap-4 hover:border-[#25D366]/60 hover:-translate-y-1 transition-all group">
+                    <div class="w-14 h-14 rounded-2xl bg-[#25D366]/15 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <svg class="w-8 h-8 text-[#25D366]" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M20.52 3.48A11.86 11.86 0 0012.06 0C5.46 0 .1 5.36.1 11.96c0 2.1.55 4.16 1.6 5.97L0 24l6.23-1.63a11.94 11.94 0 005.83 1.49h.01c6.6 0 11.96-5.36 11.96-11.96 0-3.19-1.24-6.19-3.51-8.42zM12.07 21.8h-.01a9.86 9.86 0 01-5.03-1.38l-.36-.21-3.7.97.99-3.6-.23-.37a9.82 9.82 0 01-1.51-5.25c0-5.44 4.42-9.86 9.86-9.86 2.63 0 5.1 1.03 6.96 2.89a9.79 9.79 0 012.89 6.97c0 5.44-4.43 9.84-9.86 9.84zm5.4-7.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Cabina en Vivo</p>
+                        <h3 class="text-lg font-bold text-white truncate">WhatsApp</h3>
+                        <p class="text-xs text-[#25D366] mt-0.5 font-medium">Envía tu Saludo →</p>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- 4C. SECCIÓN DE PUBLICIDAD Y PATROCINADORES -->
+        <section id="patrocinadores" class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-[0.2em] text-neon-orange">Monetización & Alianzas</span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">Espacios Publicitarios y Patrocinadores</h2>
+                </div>
+                <button onclick="openAdModal('Plan Publicitario General')" class="inline-flex items-center gap-2 text-sm font-bold text-neon-orange hover:text-white transition-colors">
+                    Solicitar Tarifario Completo →
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Tarjeta de espacio publicitario 1 -->
+                <div class="rounded-2xl border border-dashed border-white/20 bg-studio-900/60 p-6 flex flex-col justify-between gap-4 hover:border-neon-orange/50 transition-colors">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-gray-400 bg-white/5 px-2.5 py-1 rounded-full">Espacio Disponible #1</span>
+                        <h3 class="text-lg font-bold text-white mt-3">Patrocinio de Programa</h3>
+                        <p class="text-sm text-gray-400 mt-1">Tu marca nombrada al inicio, mitad y cierre de nuestros shows con mayor audiencia.</p>
+                    </div>
+                    <button onclick="openAdModal('Patrocinio de Programa')" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-neon-orange text-white text-xs font-bold transition-colors">Anúnciate Aquí</button>
+                </div>
+
+                <!-- Tarjeta de espacio publicitario 2 -->
+                <div class="rounded-2xl border border-dashed border-white/20 bg-studio-900/60 p-6 flex flex-col justify-between gap-4 hover:border-neon-pink/50 transition-colors">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-gray-400 bg-white/5 px-2.5 py-1 rounded-full">Espacio Disponible #2</span>
+                        <h3 class="text-lg font-bold text-white mt-3">Banner Intermedio Web & App</h3>
+                        <p class="text-sm text-gray-400 mt-1">Alta visibilidad en formato horizontal responsive con enlace directo a tu sitio o WhatsApp.</p>
+                    </div>
+                    <button onclick="openAdModal('Banner Intermedio Web & App')" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-neon-pink text-white text-xs font-bold transition-colors">Anúnciate Aquí</button>
+                </div>
+
+                <!-- Tarjeta de espacio publicitario 3 -->
+                <div class="rounded-2xl border border-dashed border-white/20 bg-studio-900/60 p-6 flex flex-col justify-between gap-4 hover:border-neon-cyan/50 transition-colors">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-gray-400 bg-white/5 px-2.5 py-1 rounded-full">Espacio Disponible #3</span>
+                        <h3 class="text-lg font-bold text-white mt-3">Spots de Audio en Vivo</h3>
+                        <p class="text-sm text-gray-400 mt-1">Cuñas de 20 a 30 segundos producidas en estudio con rotación continua 24/7.</p>
+                    </div>
+                    <button onclick="openAdModal('Spots de Audio en Vivo')" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-neon-cyan hover:text-studio-950 text-white text-xs font-bold transition-colors">Anúnciate Aquí</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 5. MODAL INTERACTIVO: ANÚNCIATE CON NOSOTROS -->
+    <div id="ad-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="glass-card w-full max-w-md rounded-3xl p-6 sm:p-8 border border-white/15 relative animate-[fadeIn_0.2s_ease-out]">
+            <button onclick="closeAdModal()" class="absolute top-5 right-5 text-gray-400 hover:text-white transition-colors" aria-label="Cerrar ventana">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <h3 class="text-2xl font-black text-white">Anúnciate con Nosotros</h3>
+            <p class="text-sm text-gray-400 mt-1">Déjanos tus datos y nuestro equipo comercial te enviará las tarifas disponibles.</p>
+
+            <form onsubmit="submitAdForm(event)" class="mt-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-1.5">Nombre o Empresa</label>
+                    <input id="ad-name" type="text" required placeholder="Ej. Café Central" class="w-full px-4 py-2.5 rounded-xl bg-studio-900 border border-white/10 text-white text-sm focus:outline-none focus:border-neon-orange">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-1.5">Correo Electrónico</label>
+                    <input id="ad-email" type="email" required placeholder="contacto@tuempresa.com" class="w-full px-4 py-2.5 rounded-xl bg-studio-900 border border-white/10 text-white text-sm focus:outline-none focus:border-neon-orange">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-1.5">Espacio de Interés</label>
+                    <input id="ad-space" type="text" readonly class="w-full px-4 py-2.5 rounded-xl bg-studio-800 border border-white/10 text-neon-cyan text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-1.5">Mensaje (Opcional)</label>
+                    <textarea id="ad-msg" rows="3" placeholder="Cuéntanos sobre tu campaña..." class="w-full px-4 py-2.5 rounded-xl bg-studio-900 border border-white/10 text-white text-sm focus:outline-none focus:border-neon-orange"></textarea>
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-neon-orange to-neon-pink text-white font-bold text-sm hover:opacity-95 transition-opacity shadow-lg shadow-neon-orange/25">
+                    Enviar Solicitud
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notificación Toast (Sin usar alert()) -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 hidden glass-card border border-neon-cyan/40 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 text-sm font-semibold">
+        <span class="w-2.5 h-2.5 rounded-full bg-neon-cyan"></span>
+        <span id="toast-msg">Notificación</span>
+    </div>
+
+    <!-- 6. PIE DE PÁGINA -->
+    <footer class="mt-12 border-t border-white/10 bg-studio-950/90">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="text-center md:text-left">
+                <p class="text-lg font-black text-white">VN <span class="text-neon-orange">RADIO</span></p>
+                <p class="text-xs text-gray-400 mt-1">Tú Voz, Tú Música, Tu Radio. • Las 24 horas, de Vílla del Carbón, Estado de México, para el mundo!</p>
+                <p class="text-xs text-gray-500 mt-1">© 2026 VN RADIO. Todos los derechos reservados.</p>
+            </div>
+
+            <!-- Enlaces legales -->
+            <div class="flex flex-wrap items-center justify-center gap-6 text-xs font-semibold text-gray-400">
+                <a href="#" onclick="showToast('Términos y Condiciones disponibles próximamente.')" class="hover:text-white transition-colors">Términos de Uso</a>
+                <a href="#" onclick="showToast('Política de Privacidad disponible próximamente.')" class="hover:text-white transition-colors">Privacidad</a>
+                <button onclick="openAdModal('Contacto General')" class="hover:text-neon-orange transition-colors">Publicidad</button>
+            </div>
+
+            <!-- Redes sociales -->
+            <div class="flex items-center gap-3">
+                <a href="#" onclick="showToast('Abriendo Facebook de VN RADIO')" class="w-9 h-9 rounded-xl bg-studio-800 hover:bg-neon-orange text-gray-300 hover:text-white flex items-center justify-center transition-colors" aria-label="Facebook">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
+                </a>
+                <a href="#" onclick="showToast('Abriendo Instagram de VN RADIO')" class="w-9 h-9 rounded-xl bg-studio-800 hover:bg-neon-pink text-gray-300 hover:text-white flex items-center justify-center transition-colors" aria-label="Instagram">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+                </a>
+                <a href="#" onclick="showToast('Abriendo X (Twitter) de VN RADIO')" class="w-9 h-9 rounded-xl bg-studio-800 hover:bg-neon-cyan hover:text-studio-950 text-gray-300 flex items-center justify-center transition-colors" aria-label="X">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Lógica JavaScript -->
+    <script>
+        /**
+         * =================================================================
+         * CONFIGURACIÓN DE TU STREAM DE RADIO REAL (Icecast / Shoutcast / MP3)
+         * =================================================================
+         * Pega la URL directa de tu transmisión entre las comillas.
+         * Ejemplo: const STREAM_URL = "https://tu-servidor.com:8000/stream";
+         * Si la dejas vacía (""), se reproducirá un audio ambiental de demostración.
+         */
+        const STREAM_URL = "";
+
+        const radioAudio = new Audio();
+        if (STREAM_URL) {
+            radioAudio.src = STREAM_URL;
+        }
+
+        let isPlaying = false;
+        let isMuted = false;
+        let currentVolume = 75;
+        let synth = null;
+        let loop = null;
+
+        /**
+         * Inicializa una suave base electrónica simulada con Tone.js
+         * para que el usuario escuche audio real al presionar Play
+         */
+        async function startSimulatedAudio() {
+            try {
+                await Tone.start();
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.4, decay: 0.3, sustain: 0.5, release: 1.5 }
+                    }).toDestination();
+                    synth.volume.value = -16;
+
+                    const chords = [
+                        ['C4', 'E4', 'G4'],
+                        ['A3', 'C4', 'E4'],
+                        ['F3', 'A3', 'C4'],
+                        ['G3', 'B3', 'D4']
+                    ];
+                    let step = 0;
+                    loop = new Tone.Loop(time => {
+                        synth.triggerAttackRelease(chords[step % chords.length], '2n', time);
+                        step++;
+                    }, '2n');
+                }
+                loop.start(0);
+                Tone.Transport.start();
+            } catch (e) {
+                console.warn('Audio simulado no pudo iniciar:', e);
+            }
+        }
+
+        function stopSimulatedAudio() {
+            try {
+                if (Tone.Transport) {
+                    Tone.Transport.stop();
+                }
+            } catch (e) {
+                console.warn(e);
+            }
+        }
+
+        /**
+         * Alterna el estado Play/Pause del reproductor
+         */
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            const eq = document.getElementById('equalizer');
+            const status = document.getElementById('player-status');
+
+            if (isPlaying) {
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+                eq.classList.remove('eq-paused');
+                eq.classList.add('eq-playing');
+                status.textContent = 'Reproduciendo señal en vivo...';
+                status.classList.add('text-neon-cyan');
+                if (STREAM_URL) {
+                    radioAudio.play().catch(err => console.warn('Error al reproducir stream:', err));
+                } else {
+                    startSimulatedAudio();
+                }
+                showToast('Sintonizando VN RADIO — Villa del Carbón');
+            } else {
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+                eq.classList.remove('eq-playing');
+                eq.classList.add('eq-paused');
+                status.textContent = 'En pausa';
+                status.classList.remove('text-neon-cyan');
+                if (STREAM_URL) {
+                    radioAudio.pause();
+                } else {
+                    stopSimulatedAudio();
+                }
+            }
+        }
+
+        function togglePlayFromHeader() {
+            document.getElementById('reproductor').scrollIntoView({ behavior: 'smooth' });
+            if (!isPlaying) togglePlay();
+        }
+
+        /**
+         * Control de volumen
+         */
+        function changeVolume(val) {
+            currentVolume = val;
+            document.getElementById('volume-text').textContent = `${val}%`;
+            if (STREAM_URL) {
+                radioAudio.volume = val / 100;
+            }
+            if (synth) {
+                // Mapeo aproximado de 0-100 a decibelios
+                synth.volume.value = val == 0 ? -Infinity : (val / 100) * 20 - 30;
+            }
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const slider = document.getElementById('volume-slider');
+            if (isMuted) {
+                slider.value = 0;
+                changeVolume(0);
+            } else {
+                slider.value = 75;
+                changeVolume(75);
+            }
+        }
+
+        /**
+         * Manejo de clics en las apps
+         */
+        function handleAppClick(e, appName) {
+            e.preventDefault();
+            showToast(`Redirigiendo a nuestra página oficial en ${appName}...`);
+        }
+
+        /**
+         * Modal de Publicidad
+         */
+        function openAdModal(spaceName = 'Banner Principal') {
+            document.getElementById('ad-space').value = spaceName;
+            const modal = document.getElementById('ad-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAdModal() {
+            const modal = document.getElementById('ad-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitAdForm(e) {
+            e.preventDefault();
+            const name = document.getElementById('ad-name').value;
+            closeAdModal();
+            showToast(`¡Gracias ${name}! Recibimos tu solicitud de publicidad.`);
+            e.target.reset();
+        }
+
+        /**
+         * Sistema de notificaciones Toast (reemplaza alert())
+         */
+        let toastTimer;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3200);
+        }
+
+        // Pequeña variación aleatoria en el contador de oyentes para dar dinamismo
+        setInterval(() => {
+            const el = document.getElementById('listener-count');
+            let base = 2410 + Math.floor(Math.random() * 45);
+            el.textContent = base.toLocaleString('es-MX');
+        }, 5000);
+    </script>
+</body>
+</html>
